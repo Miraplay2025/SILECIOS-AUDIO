@@ -1,75 +1,392 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OCR com Tesseract.js</title>
-<style>
-body { font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 50px; background: #f9f9f9; }
-h1 { margin-bottom: 20px; }
-.upload-btn { 
-  background-color: #4CAF50; color: white; padding: 15px 25px; border: none; border-radius: 8px; cursor: pointer;
-  transition: background 0.3s;
-}
-.upload-btn:hover { background-color: #45a049; }
-input[type=file] { display: none; }
-#preview { max-width: 80%; margin-top: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display:none; }
-#extractBtn { margin-top: 20px; padding: 10px 20px; display: none; border-radius: 6px; cursor: pointer; background:#2196F3; color:#fff; border:none; transition: background 0.3s; }
-#extractBtn:hover { background:#1976D2; }
-#loading { display:none; margin-top: 20px; color: #555; }
-#result { margin-top: 20px; padding: 15px; border-radius: 6px; background: #f1f1f1; max-width: 80%; word-wrap: break-word; display:none; white-space: pre-wrap; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartSilence Studio — Servidor FFmpeg</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      backdrop-filter: blur(12px);
+    }
+    .drop-active {
+      border-color: #38bdf8 !important;
+      background: rgba(14, 165, 233, 0.08) !important;
+    }
+    audio {
+      height: 36px;
+      border-radius: 8px;
+      filter: invert(0.9) hue-rotate(180deg);
+    }
+  </style>
 </head>
-<body>
+<body class="min-h-screen pb-16">
+  <!-- Cabeçalho -->
+  <header class="border-b border-slate-800 bg-slate-950/80 sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white">SmartSilence Studio</h1>
+          <p class="text-xs text-slate-400">Processamento inteligente de silêncios e respirações no servidor</p>
+        </div>
+      </div>
+      <span class="text-xs px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+        ● Servidor FFmpeg Ativo
+      </span>
+    </div>
+  </header>
 
-<h1>Extrair Texto da Imagem</h1>
-<label class="upload-btn" for="imageInput">Escolher Imagem</label>
-<input type="file" id="imageInput" accept="image/*">
-<img id="preview" src="" alt="Pré-visualização">
-<button id="extractBtn">Extrair Texto</button>
-<div id="loading">Extraindo texto, aguarde...</div>
-<div id="result"></div>
+  <main class="max-w-5xl mx-auto px-4 pt-8 space-y-6">
+    <!-- Área de Upload Múltiplo -->
+    <section class="glass-card rounded-2xl p-6">
+      <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-sky-500/60 rounded-xl p-8 text-center transition cursor-pointer">
+        <input id="fileInput" type="file" accept="audio/*" multiple class="hidden" />
+        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+        </div>
+        <h2 class="text-base font-semibold text-white">Selecione ou arraste vários áudios aqui</h2>
+        <p class="text-xs text-slate-400 mt-1">Suporta MP3, WAV, M4A, OGG, AAC — Mantém o formato original</p>
+      </div>
 
-<script>
-const imageInput = document.getElementById('imageInput');
-const preview = document.getElementById('preview');
-const extractBtn = document.getElementById('extractBtn');
-const result = document.getElementById('result');
-const loading = document.getElementById('loading');
+      <!-- Calibração Inteligente -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 pt-5 border-t border-slate-800">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Sensibilidade (Corte)</span>
+            <span id="thresholdVal" class="text-sky-400 font-semibold">-36 dB</span>
+          </div>
+          <input id="thresholdInput" type="range" min="-55" max="-20" value="-36" class="w-full accent-sky-500" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Pausa Mínima Detectada</span>
+            <span id="minPauseVal" class="text-sky-400 font-semibold">0.28s</span>
+          </div>
+          <input id="minPauseInput" type="range" min="0.15" max="1.0" step="0.01" value="0.28" class="w-full accent-sky-500" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Margem Natural por Frase</span>
+            <span id="marginVal" class="text-sky-400 font-semibold">0.14s</span>
+          </div>
+          <input id="marginInput" type="range" min="0.05" max="0.40" step="0.01" value="0.14" class="w-full accent-sky-500" />
+        </div>
+      </div>
+    </section>
 
-imageInput.addEventListener('change', () => {
-  const file = imageInput.files[0];
-  if (file) {
-    preview.src = URL.createObjectURL(file);
-    preview.style.display = 'block';
-    extractBtn.style.display = 'inline-block';
-    result.style.display = 'none';
-  }
-});
+    <!-- Fila de Áudios Selecionados -->
+    <section id="queueSection" class="glass-card rounded-2xl p-6 hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base font-semibold text-white">Fila de Áudios (<span id="queueCount">0</span>)</h3>
+          <p class="text-xs text-slate-400">Os arquivos serão enviados e processados um por vez no servidor</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="clearQueueBtn" class="px-3 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+            Limpar Lista
+          </button>
+          <button id="startProcessBtn" class="px-5 py-2.5 text-xs font-semibold rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-500/20 transition">
+            Remover Silêncios
+          </button>
+        </div>
+      </div>
 
-extractBtn.addEventListener('click', async () => {
-  const file = imageInput.files[0];
-  if (!file) return;
+      <ul id="queueList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></ul>
+    </section>
 
-  const formData = new FormData();
-  formData.append('image', file);
+    <!-- Menu do Processador em Tempo Real (1/4, 2/4...) -->
+    <section id="processorPanel" class="glass-card rounded-2xl p-6 border-sky-500/40 hidden">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full bg-sky-400 animate-ping"></div>
+          <div>
+            <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Processador do Servidor</p>
+            <h4 id="currentFileLabel" class="text-sm font-medium text-white truncate max-w-md">Preparando...</h4>
+          </div>
+        </div>
+        <div class="text-right">
+          <span id="progressCounter" class="text-xl font-extrabold text-sky-400">0/0</span>
+          <p id="progressPercent" class="text-xs text-slate-400">0%</p>
+        </div>
+      </div>
+      <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-gradient-to-r from-sky-500 to-indigo-500 transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </section>
 
-  extractBtn.style.display = 'none';
-  loading.style.display = 'block';
+    <!-- Resultados Finais e Pré-visualização -->
+    <section id="resultsSection" class="space-y-4 hidden">
+      <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 class="text-base font-bold text-white">Resultados Concluídos (<span id="resultsCount">0</span>)</h3>
+          <p id="totalSavedSummary" class="text-xs text-emerald-400 mt-0.5">Tempo total removido: 0.00s</p>
+        </div>
+        <button id="downloadAllBtn" class="px-5 py-2.5 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          <span id="downloadAllText">Baixar Todos (1 a 1)</span>
+        </button>
+      </div>
 
-  try {
-    const res = await fetch('/extract-text', { method: 'POST', body: formData });
-    const data = await res.json();
-    loading.style.display = 'none';
-    result.textContent = data.text || 'Nenhum texto encontrado';
-    result.style.display = 'block';
-  } catch (err) {
-    loading.style.display = 'none';
-    result.textContent = 'Erro ao processar a imagem';
-    result.style.display = 'block';
-  }
-});
-</script>
+      <div id="resultsList" class="grid grid-cols-1 gap-4"></div>
+    </section>
+  </main>
 
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const queueSection = document.getElementById('queueSection');
+    const queueList = document.getElementById('queueList');
+    const queueCount = document.getElementById('queueCount');
+    const clearQueueBtn = document.getElementById('clearQueueBtn');
+    const startProcessBtn = document.getElementById('startProcessBtn');
+
+    const processorPanel = document.getElementById('processorPanel');
+    const currentFileLabel = document.getElementById('currentFileLabel');
+    const progressCounter = document.getElementById('progressCounter');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressBar = document.getElementById('progressBar');
+
+    const resultsSection = document.getElementById('resultsSection');
+    const resultsList = document.getElementById('resultsList');
+    const resultsCount = document.getElementById('resultsCount');
+    const totalSavedSummary = document.getElementById('totalSavedSummary');
+    const downloadAllBtn = document.getElementById('downloadAllBtn');
+    const downloadAllText = document.getElementById('downloadAllText');
+
+    const thresholdInput = document.getElementById('thresholdInput');
+    const minPauseInput = document.getElementById('minPauseInput');
+    const marginInput = document.getElementById('marginInput');
+
+    thresholdInput.addEventListener('input', () => {
+      document.getElementById('thresholdVal').textContent = `${thresholdInput.value} dB`;
+    });
+    minPauseInput.addEventListener('input', () => {
+      document.getElementById('minPauseVal').textContent = `${parseFloat(minPauseInput.value).toFixed(2)}s`;
+    });
+    marginInput.addEventListener('input', () => {
+      document.getElementById('marginVal').textContent = `${parseFloat(marginInput.value).toFixed(2)}s`;
+    });
+
+    let queuedFiles = [];
+    let processedResults = [];
+    let isProcessing = false;
+
+    function formatSeconds(sec) {
+      if (!sec || isNaN(sec)) return '0.00s';
+      if (sec < 60) return `${sec.toFixed(2)}s`;
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(1);
+      return `${m}m ${s}s`;
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('drop-active');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drop-active');
+      addFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', (e) => {
+      addFiles(e.target.files);
+      fileInput.value = '';
+    });
+
+    function addFiles(fileList) {
+      const incoming = Array.from(fileList).filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|aac|flac|opus)$/i.test(f.name));
+      queuedFiles.push(...incoming);
+      renderQueue();
+    }
+
+    function removeQueueItem(index) {
+      if (isProcessing) return;
+      queuedFiles.splice(index, 1);
+      renderQueue();
+    }
+
+    function renderQueue() {
+      queueCount.textContent = queuedFiles.length;
+      if (queuedFiles.length === 0) {
+        queueSection.classList.add('hidden');
+        return;
+      }
+      queueSection.classList.remove('hidden');
+      queueList.innerHTML = queuedFiles.map((file, idx) => `
+        <li class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-3.5 py-2.5 text-xs">
+          <div class="flex items-center gap-2.5 truncate">
+            <span class="text-slate-500 font-mono">#${idx + 1}</span>
+            <span class="text-slate-200 font-medium truncate">${file.name}</span>
+            <span class="text-slate-500">(${(file.size / (1024 * 1024)).toFixed(2)} MB)</span>
+          </div>
+          <button onclick="removeQueueItem(${idx})" class="text-slate-500 hover:text-rose-400 px-2 py-1">✕</button>
+        </li>
+      `).join('');
+    }
+
+    clearQueueBtn.addEventListener('click', () => {
+      if (isProcessing) return;
+      queuedFiles = [];
+      renderQueue();
+    });
+
+    startProcessBtn.addEventListener('click', async () => {
+      if (isProcessing || queuedFiles.length === 0) return;
+
+      isProcessing = true;
+      startProcessBtn.disabled = true;
+      clearQueueBtn.disabled = true;
+      processorPanel.classList.remove('hidden');
+
+      const total = queuedFiles.length;
+      const batch = [...queuedFiles];
+
+      for (let i = 0; i < total; i++) {
+        const file = batch[i];
+        const currentNum = i + 1;
+        const pct = Math.round(((currentNum - 1) / total) * 100);
+
+        progressCounter.textContent = `${currentNum}/${total}`;
+        progressPercent.textContent = `${pct}%`;
+        progressBar.style.width = `${pct}%`;
+        currentFileLabel.textContent = `Processando no servidor: ${file.name}`;
+
+        const formData = new FormData();
+        formData.append('audio', file);
+        formData.append('thresholdDb', thresholdInput.value);
+        formData.append('minPauseSec', minPauseInput.value);
+        formData.append('keepMarginSec', marginInput.value);
+
+        try {
+          const response = await fetch('/api/process-audio', {
+            method: 'POST',
+            body: formData
+          });
+          const data = await response.json();
+
+          if (data.success) {
+            processedResults.push(data);
+            appendResultCard(data, processedResults.length - 1);
+            updateResultsHeader();
+          } else {
+            alert(`Erro em ${file.name}: ${data.error}`);
+          }
+        } catch (err) {
+          alert(`Falha de conexão ao enviar ${file.name}`);
+        }
+
+        const donePct = Math.round((currentNum / total) * 100);
+        progressPercent.textContent = `${donePct}%`;
+        progressBar.style.width = `${donePct}%`;
+      }
+
+      currentFileLabel.textContent = 'Todos os áudios foram concluídos com sucesso!';
+      queuedFiles = [];
+      renderQueue();
+      isProcessing = false;
+      startProcessBtn.disabled = false;
+      clearQueueBtn.disabled = false;
+    });
+
+    function updateResultsHeader() {
+      resultsSection.classList.remove('hidden');
+      resultsCount.textContent = processedResults.length;
+      const totalSaved = processedResults.reduce((acc, item) => acc + item.removedDuration, 0);
+      totalSavedSummary.textContent = `Tempo total removido: ${formatSeconds(totalSaved)}`;
+    }
+
+    function appendResultCard(item, idx) {
+      const card = document.createElement('div');
+      card.className = 'glass-card rounded-2xl p-5 space-y-4 border border-slate-800';
+      card.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-white">${item.fileName}</h4>
+            <p class="text-xs text-slate-400">Versão ajustada pronta para pré-visualização e download</p>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">
+            ${item.cutsCount} silêncios/respirações detectados
+          </span>
+        </div>
+
+        <!-- Métricas de Duração -->
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+            <span class="block text-[11px] text-slate-400">Duração Original</span>
+            <strong class="text-sm text-slate-200">${formatSeconds(item.originalDuration)}</strong>
+          </div>
+          <div class="bg-rose-950/30 border border-rose-500/20 rounded-xl p-3">
+            <span class="block text-[11px] text-rose-300">Duração Removida</span>
+            <strong class="text-sm text-rose-400">-${formatSeconds(item.removedDuration)} (${item.reductionPercent}%)</strong>
+          </div>
+          <div class="bg-emerald-950/30 border border-emerald-500/20 rounded-xl p-3">
+            <span class="block text-[11px] text-emerald-300">Duração Atual</span>
+            <strong class="text-sm text-emerald-400">${formatSeconds(item.processedDuration)}</strong>
+          </div>
+        </div>
+
+        <!-- Pré-visualização Sonora -->
+        <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800/80">
+          <p class="text-[11px] text-slate-400 mb-1.5">Pré-visualização do áudio atualizado:</p>
+          <audio controls preload="none" src="${item.previewUrl}" class="w-full"></audio>
+        </div>
+
+        <!-- Botão de Download Individual -->
+        <div>
+          <a href="${item.downloadUrl}" download="${item.fileName}"
+             class="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            Baixar Áudio Ajustado
+          </a>
+        </div>
+      `;
+      resultsList.appendChild(card);
+    }
+
+    // Download sequencial 1 a 1 sem sobrecarregar o dispositivo
+    downloadAllBtn.addEventListener('click', async () => {
+      if (processedResults.length === 0) return;
+      downloadAllBtn.disabled = true;
+
+      for (let i = 0; i < processedResults.length; i++) {
+        const item = processedResults[i];
+        downloadAllText.textContent = `Baixando ${i + 1}/${processedResults.length}...`;
+
+        const link = document.createElement('a');
+        link.href = item.downloadUrl;
+        link.download = item.fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        if (i < processedResults.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 1400));
+        }
+      }
+
+      downloadAllText.textContent = 'Baixar Todos (1 a 1)';
+      downloadAllBtn.disabled = false;
+    });
+  </script>
 </body>
 </html>
